@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Football Highlights AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brandbg: '#0f0f0f',
+            card: '#1a1a1a',
+            accent: '#22c55e'
+          },
+          boxShadow: {
+            glow: '0 0 0 1px rgba(34,197,94,0.2), 0 12px 40px rgba(0,0,0,0.45)'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="min-h-screen bg-brandbg text-zinc-100" x-data="appData()" x-init="init()">
+  <div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-800 bg-card/80 p-4 shadow-glow">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-lg bg-accent/20 ring-1 ring-accent/30 flex items-center justify-center">
+          <span class="text-accent text-lg font-bold">F</span>
+        </div>
+        <div>
+          <h1 class="text-xl font-semibold">Football Highlights AI</h1>
+          <p class="text-xs text-zinc-400">Pipeline control panel</p>
+        </div>
+      </div>
+      <nav class="text-sm text-zinc-400">
+        <span class="rounded-full border border-zinc-700 px-3 py-1">Web UI</span>
+      </nav>
+    </header>
+
+    <main class="space-y-6">
+      <!-- New Job -->
+      <section class="rounded-2xl border border-zinc-800 bg-card p-5 shadow-glow transition">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="text-lg font-semibold">New Job</h2>
+          <template x-if="isSubmitting">
+            <div class="flex items-center gap-2 text-xs text-zinc-400">
+              <span class="h-3 w-3 animate-spin rounded-full border-2 border-zinc-600 border-t-accent"></span>
+              <span>Submitting...</span>
+            </div>
+          </template>
+        </div>
+
+        <!-- YouTube URL -->
+        <div class="mb-4">
+          <label class="block">
+            <span class="mb-2 block text-sm text-zinc-300">YouTube URL (optional)</span>
+            <input x-model="form.youtubeUrl" @input="onYoutubeUrlInput()" type="url" placeholder="https://www.youtube.com/watch?v=..." class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-accent" />
+            <p class="mt-2 text-xs text-zinc-400">Paste a YouTube URL OR upload a file</p>
+          </label>
+        </div>
+
+        <!-- Video upload -->
+        <div class="mb-4">
+          <label class="mb-2 block text-sm text-zinc-300">Match Video (.mp4)</label>
+          <div x-show="!form.youtubeUrl.trim()" class="rounded-xl border border-dashed p-4 text-center transition"
+               :class="dragVideo ? 'border-accent bg-accent/10' : 'border-zinc-700 bg-zinc-900/40'"
+               @dragover.prevent="dragVideo = true"
+               @dragleave.prevent="dragVideo = false"
+               @drop.prevent="handleDrop($event, 'video')">
+            <input type="file" class="hidden" accept=".mp4" x-ref="videoInput" @change="selectFile($event, 'video')" />
+            <p class="text-sm text-zinc-300">Drag & drop video or</p>
+            <button type="button" class="mt-2 rounded-lg border border-zinc-600 px-3 py-1 text-xs hover:border-accent" @click="$refs.videoInput.click()">Browse file</button>
+            <template x-if="videoFile">
+              <p class="mt-3 text-xs text-zinc-400" x-text="fileMeta(videoFile)"></p>
+            </template>
+          </div>
+          <div x-show="form.youtubeUrl.trim()" class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 text-center text-xs text-zinc-500">
+            File upload disabled while YouTube URL is provided.
+          </div>
+        </div>
+
+        <!-- Player name + gallery path -->
+        <div class="mb-4 grid gap-4 md:grid-cols-2">
+          <label class="block">
+            <span class="mb-2 block text-sm text-zinc-300">Player Name</span>
+            <input x-model="form.playerName" type="text" placeholder="e.g. Lionel Messi" class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-accent" />
+          </label>
+          <label class="block">
+            <span class="mb-2 block text-sm text-zinc-300">Server Gallery Folder (optional)</span>
+            <input x-model="form.galleryPath" type="text" placeholder="/path/to/gallery" class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-accent" />
+          </label>
+        </div>
+
+        <!-- ── Player Images ── -->
+        <div class="mb-4">
+          <div class="mb-2 flex items-center justify-between">
+            <span class="text-sm text-zinc-300">Player Images</span>
+            <span class="text-xs text-zinc-500" x-text="images.length ? `${images.length} image${images.length > 1 ? 's' : ''}` : ''"></span>
+          </div>
+
+          <!-- Drop zone -->
+          <div class="rounded-xl border border-dashed p-4 text-center transition mb-3"
+               :class="dragImages ? 'border-accent bg-accent/10' : 'border-zinc-700 bg-zinc-900/40'"
+               @dragover.prevent="dragImages = true"
+               @dragleave.prevent="dragImages = false"
+               @drop.prevent="handleImageDrop($event)">
+            <input type="file" class="hidden" accept=".jpg,.jpeg,.png,.webp" multiple x-ref="imageInput" @change="addImages($event)" />
+            <p class="text-sm text-zinc-300">Drag & drop player photos or</p>
+            <button type="button" class="mt-2 rounded-lg border border-zinc-600 px-3 py-1 text-xs hover:border-accent" @click="$refs.imageInput.click()">
+              Add images
+            </button>
+            <p class="mt-2 text-xs text-zinc-500">JPG / PNG / WEBP · Recommend 5–15 photos · At least 1 must be tagged "This game"</p>
+          </div>
+
+          <!-- Legend -->
+          <template x-if="images.length > 0">
+            <div class="mb-2 flex flex-wrap items-center gap-3 text-xs text-zinc-400">
+              <span class="flex items-center gap-1.5">
+                <span class="inline-block h-3 w-3 rounded-full bg-accent/70 ring-1 ring-accent"></span>This game (primary, 70% weight)
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="inline-block h-3 w-3 rounded-full bg-zinc-600 ring-1 ring-zinc-500"></span>Gallery (30% weight shared)
+              </span>
+            </div>
+          </template>
+
+          <!-- Image grid -->
+          <div class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(120px, 1fr))">
+            <template x-for="img in images" :key="img.id">
+              <div class="group relative overflow-hidden rounded-xl border transition-all duration-200 cursor-pointer"
+                   :class="img.role === 'current_game'
+                     ? 'border-accent bg-accent/5 ring-1 ring-accent/30'
+                     : 'border-zinc-700 bg-zinc-900/60 hover:border-zinc-600'"
+                   @click="toggleRole(img.id)">
+
+                <!-- Thumbnail -->
+                <div class="aspect-square w-full overflow-hidden bg-zinc-900">
+                  <img :src="img.previewUrl" :alt="img.filename"
+                       class="h-full w-full object-cover transition-transform group-hover:scale-105"
+                       loading="lazy" />
+                </div>
+
+                <!-- Role badge -->
+                <div class="absolute top-1.5 left-1.5">
+                  <span class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none"
+                        :class="img.role === 'current_game'
+                          ? 'bg-accent text-black'
+                          : 'bg-zinc-800/90 text-zinc-400'">
+                    <span x-text="img.role === 'current_game' ? 'This game' : 'Gallery'"></span>
+                  </span>
+                </div>
+
+                <!-- Upload status -->
+                <template x-if="img.uploading">
+                  <div class="absolute inset-0 flex items-center justify-center bg-black/60">
+                    <span class="h-5 w-5 animate-spin rounded-full border-2 border-zinc-600 border-t-accent"></span>
+                  </div>
+                </template>
+                <template x-if="img.error">
+                  <div class="absolute inset-0 flex items-center justify-center bg-red-900/70 p-1">
+                    <span class="text-[10px] text-red-200 text-center leading-tight" x-text="img.error"></span>
+                  </div>
+                </template>
+
+                <!-- Remove button -->
+                <button type="button"
+                        class="absolute top-1 right-1 hidden group-hover:flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-zinc-300 hover:text-red-400 text-xs leading-none"
+                        @click.stop="removeImage(img.id)">✕</button>
+
+                <!-- Filename -->
+                <div class="px-1.5 py-1 text-[10px] text-zinc-400 truncate" x-text="img.filename"></div>
+              </div>
+            </template>
+          </div>
+
+          <!-- Validation hint -->
+          <template x-if="images.length > 0 && currentGameImages.length === 0">
+            <p class="mt-2 text-xs text-amber-400">⚠ Tap a photo to mark it as "This game" (required)</p>
+          </template>
+        </div>
+
+        <!-- Advanced settings -->
+        <div class="rounded-xl border border-zinc-800 bg-zinc-900/40">
+          <button type="button" class="flex w-full items-center justify-between px-4 py-3 text-left text-sm" @click="advancedOpen = !advancedOpen">
+            <span class="text-zinc-200">Advanced Settings</span>
+            <span class="text-zinc-400" x-text="advancedOpen ? 'Hide' : 'Show'"></span>
+          </button>
+          <div x-show="advancedOpen" x-transition class="grid gap-4 border-t border-zinc-800 px-4 py-4 sm:grid-cols-2 lg:grid-cols-3">
+            <label class="block">
+              <span class="mb-1 block text-xs text-zinc-400">detect_stride</span>
+              <input x-model.number="form.detect_stride" type="range" min="1" max="30" class="w-full" />
+              <input x-model.number="form.detect_stride" type="number" min="1" max="30" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm" />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-xs text-zinc-400">min_target_conf</span>
+              <input x-model.number="form.min_target_conf" type="range" min="0.5" max="0.99" step="0.01" class="w-full" />
+              <input x-model.number="form.min_target_conf" type="number" min="0.5" max="0.99" step="0.01" class="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm" />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-xs text-zinc-400">max_lost_seconds</span>
+              <input x-model.number="form.max_lost_seconds" type="number" step="0.1" class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm" />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-xs text-zinc-400">pre_seconds</span>
+              <input x-model.number="form.pre_seconds" type="number" step="0.1" class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm" />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-xs text-zinc-400">post_seconds</span>
+              <input x-model.number="form.post_seconds" type="number" step="0.1" class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm" />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-xs text-zinc-400">target_minutes</span>
+              <input x-model.number="form.target_minutes" type="number" step="0.1" class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm" />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-xs text-zinc-400">top_k_segments</span>
+              <input x-model.number="form.top_k_segments" type="number" min="1" class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-sm" />
+            </label>
+          </div>
+        </div>
+
+        <template x-if="error">
+          <div class="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300" x-text="error"></div>
+        </template>
+
+        <button type="button"
+                class="mt-5 w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-black hover:bg-green-400 disabled:cursor-not-allowed disabled:opacity-60"
+                :disabled="!canSubmit"
+                @click="submitJob()">
+          Run Pipeline
+        </button>
+      </section>
+
+      <!-- Active Job -->
+      <section x-show="activeJob" x-transition class="rounded-2xl border border-zinc-800 bg-card p-5 shadow-glow">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold">Active Job</h2>
+          <template x-if="activeJob">
+            <div class="flex items-center gap-2 text-sm">
+              <span class="text-zinc-400">ID:</span>
+              <span class="font-mono text-zinc-200" x-text="activeJob.job_id"></span>
+              <span class="rounded-full px-2 py-0.5 text-xs"
+                    :class="badgeClass(activeJob.status)"
+                    x-text="activeJob.status"></span>
+            </div>
+          </template>
+        </div>
+
+        <template x-if="activeJob">
+          <div>
+            <div class="mb-2 flex items-center justify-between text-xs text-zinc-400">
+              <span x-text="activeJob.current_step || 'Waiting...'" class="truncate"></span>
+              <span x-text="`${activeJob.progress || 0}%`"></span>
+            </div>
+            <div class="h-2 w-full rounded-full bg-zinc-800">
+              <div class="h-2 rounded-full bg-accent transition-all duration-500" :style="`width:${activeJob.progress || 0}%`"></div>
+            </div>
+          </div>
+        </template>
+
+        <div class="mt-4 rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+          <div class="mb-2 flex items-center justify-between text-xs text-zinc-400">
+            <span>Log Output</span>
+            <span x-show="polling" class="flex items-center gap-1"><span class="h-2 w-2 animate-pulse rounded-full bg-accent"></span>live</span>
+          </div>
+          <pre id="logBox" class="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-zinc-300" x-text="activeJob?.log_tail || 'No logs yet.'"></pre>
+        </div>
+      </section>
+
+      <!-- Results -->
+      <section x-show="resultsReady" x-transition class="rounded-2xl border border-zinc-800 bg-card p-5 shadow-glow">
+        <h2 class="mb-4 text-lg font-semibold">Results</h2>
+
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+            <h3 class="text-sm font-medium">Full Highlights</h3>
+            <p class="mt-1 text-xs text-zinc-400">highlight_all.mp4</p>
+            <a :href="`/api/download/${activeJob.job_id}/highlight_all.mp4`" class="mt-3 inline-block rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-green-400">Download</a>
+          </div>
+          <div class="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+            <h3 class="text-sm font-medium">Short Reel</h3>
+            <p class="mt-1 text-xs text-zinc-400">highlight_short.mp4</p>
+            <a :href="`/api/download/${activeJob.job_id}/highlight_short.mp4`" class="mt-3 inline-block rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-black hover:bg-green-400">Download</a>
+          </div>
+        </div>
+
+        <div class="mt-5 overflow-hidden rounded-xl border border-zinc-800">
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-xs">
+              <thead class="bg-zinc-900 text-zinc-400">
+                <tr>
+                  <th class="px-3 py-2">Start</th>
+                  <th class="px-3 py-2">End</th>
+                  <th class="px-3 py-2">Duration</th>
+                  <th class="px-3 py-2">Avg Confidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-if="segments.length === 0">
+                  <tr><td colspan="4" class="px-3 py-3 text-zinc-500">No segments found.</td></tr>
+                </template>
+                <template x-for="seg in segments" :key="seg.segment_id">
+                  <tr class="border-t border-zinc-800">
+                    <td class="px-3 py-2" x-text="formatTime(seg.start_sec)"></td>
+                    <td class="px-3 py-2" x-text="formatTime(seg.end_sec)"></td>
+                    <td class="px-3 py-2" x-text="`${(seg.duration_sec || 0).toFixed(2)}s`"></td>
+                    <td class="px-3 py-2" x-text="seg.avg_confidence == null ? '—' : Number(seg.avg_confidence).toFixed(3)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Recent Jobs -->
+      <section class="rounded-2xl border border-zinc-800 bg-card p-5 shadow-glow">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="text-lg font-semibold">Recent Jobs</h2>
+          <button type="button" class="text-xs text-zinc-400 hover:text-zinc-200" @click="fetchJobs()">Refresh</button>
+        </div>
+        <template x-if="recentJobs.length === 0">
+          <div class="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4 text-sm text-zinc-500">No jobs yet. Run your first pipeline above.</div>
+        </template>
+        <div class="space-y-2">
+          <template x-for="job in recentJobs" :key="job.job_id">
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900/40 px-3 py-2 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-zinc-300" x-text="job.job_id"></span>
+                <span class="rounded-full px-2 py-0.5" :class="badgeClass(job.status)" x-text="job.status"></span>
+              </div>
+              <div class="text-zinc-400" x-text="`${job.progress}% · ${job.current_step || 'n/a'}`"></div>
+            </div>
+          </template>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function appData() {
+      return {
+        form: {
+          youtubeUrl: '',
+          playerName: '',
+          galleryPath: '',
+          detect_stride: 6,
+          min_target_conf: 0.75,
+          max_lost_seconds: 5.0,
+          pre_seconds: 3,
+          post_seconds: 3,
+          target_minutes: 3.0,
+          top_k_segments: 12
+        },
+        advancedOpen: false,
+        dragVideo: false,
+        dragImages: false,
+        videoFile: null,
+        images: [],           // { id, filename, role, previewUrl, imageId, uploading, error }
+        isSubmitting: false,
+        error: '',
+        activeJob: null,
+        pollTimer: null,
+        polling: false,
+        resultsReady: false,
+        recentJobs: [],
+        segments: [],
+
+        get currentGameImages() {
+          return this.images.filter(i => i.role === 'current_game');
+        },
+
+        get canSubmit() {
+          if (this.isSubmitting) return false;
+          if (!this.videoFile && !this.form.youtubeUrl.trim()) return false;
+          if (!this.form.playerName.trim()) return false;
+          if (this.images.length === 0) return false;
+          if (this.currentGameImages.length === 0) return false;
+          if (this.images.some(i => i.uploading)) return false;
+          if (this.images.some(i => i.error)) return false;
+          return true;
+        },
+
+        init() {
+          this.fetchJobs();
+          setInterval(() => this.fetchJobs(), 8000);
+        },
+
+        fileMeta(file) {
+          const size = (file.size / (1024 * 1024)).toFixed(2);
+          return `${file.name} (${size} MB)`;
+        },
+
+        selectFile(event, kind) {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          if (kind === 'video') this.assignVideoFile(file);
+        },
+
+        handleDrop(event, kind) {
+          this.dragVideo = false;
+          const file = event.dataTransfer.files?.[0];
+          if (!file) return;
+          if (kind === 'video') this.assignVideoFile(file);
+        },
+
+        assignVideoFile(file) {
+          if (this.form.youtubeUrl.trim()) {
+            this.error = 'Clear YouTube URL to upload a local video.';
+            return;
+          }
+          if (!file.name.toLowerCase().endsWith('.mp4')) {
+            this.error = 'Video must be .mp4';
+            return;
+          }
+          this.videoFile = file;
+          this.error = '';
+        },
+
+        onYoutubeUrlInput() {
+          if (this.form.youtubeUrl.trim()) {
+            this.videoFile = null;
+            if (this.$refs.videoInput) this.$refs.videoInput.value = '';
+          }
+        },
+
+        handleImageDrop(event) {
+          this.dragImages = false;
+          const files = Array.from(event.dataTransfer.files || []);
+          this.processImageFiles(files);
+        },
+
+        addImages(event) {
+          const files = Array.from(event.target.files || []);
+          this.processImageFiles(files);
+          // Reset input so same files can be added again if needed
+          event.target.value = '';
+        },
+
+        processImageFiles(files) {
+          const allowed = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+          for (const file of files) {
+            const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+            if (!allowed.has(ext)) {
+              this.error = `Skipped ${file.name}: unsupported format`;
+              continue;
+            }
+            const localId = crypto.randomUUID();
+            const previewUrl = URL.createObjectURL(file);
+            const entry = {
+              id: localId,
+              filename: file.name,
+              role: 'gallery',      // default
+              previewUrl,
+              imageId: null,        // server-assigned after upload
+              uploading: true,
+              error: null,
+              file,
+            };
+            this.images.push(entry);
+            this.uploadImage(entry, file);
+          }
+        },
+
+        async uploadImage(entry, file) {
+          const fd = new FormData();
+          fd.append('images', file);
+          try {
+            const res = await fetch('/api/images/upload', { method: 'POST', body: fd });
+            const data = await res.json();
+            if (!res.ok) {
+              const idx = this.images.findIndex(i => i.id === entry.id);
+              if (idx !== -1) {
+                this.images[idx].uploading = false;
+                this.images[idx].error = data.detail || 'Upload failed';
+              }
+              return;
+            }
+            const uploaded = data[0];
+            const idx = this.images.findIndex(i => i.id === entry.id);
+            if (idx !== -1) {
+              this.images[idx].imageId = uploaded.image_id;
+              this.images[idx].uploading = false;
+            }
+          } catch (e) {
+            const idx = this.images.findIndex(i => i.id === entry.id);
+            if (idx !== -1) {
+              this.images[idx].uploading = false;
+              this.images[idx].error = 'Network error';
+            }
+          }
+        },
+
+        toggleRole(localId) {
+          const idx = this.images.findIndex(i => i.id === localId);
+          if (idx === -1) return;
+          this.images[idx].role = this.images[idx].role === 'current_game' ? 'gallery' : 'current_game';
+        },
+
+        removeImage(localId) {
+          const idx = this.images.findIndex(i => i.id === localId);
+          if (idx !== -1) {
+            URL.revokeObjectURL(this.images[idx].previewUrl);
+            this.images.splice(idx, 1);
+          }
+        },
+
+        formatTime(seconds) {
+          const s = Math.max(0, Number(seconds || 0));
+          const m = Math.floor(s / 60);
+          const r = (s % 60).toFixed(1).padStart(4, '0');
+          return `${m}:${r}`;
+        },
+
+        badgeClass(status) {
+          if (status === 'done') return 'bg-green-500/20 text-green-300 border border-green-500/40';
+          if (status === 'failed') return 'bg-red-500/20 text-red-300 border border-red-500/40';
+          if (status === 'running') return 'bg-blue-500/20 text-blue-300 border border-blue-500/40';
+          return 'bg-zinc-700/60 text-zinc-300 border border-zinc-600';
+        },
+
+        async submitJob() {
+          this.error = '';
+          this.resultsReady = false;
+          this.segments = [];
+
+          if (!this.canSubmit) {
+            this.error = 'Please fix the form before submitting.';
+            return;
+          }
+
+          const imageIds = this.images.map(i => i.imageId);
+          const imageRoles = this.images.map(i => i.role);
+
+          const config = {
+            processing: {
+              detect_stride: Number(this.form.detect_stride),
+              min_target_conf: Number(this.form.min_target_conf),
+              max_lost_seconds: Number(this.form.max_lost_seconds)
+            },
+            clips: {
+              pre_seconds: Number(this.form.pre_seconds),
+              post_seconds: Number(this.form.post_seconds)
+            },
+            short_reel: {
+              target_minutes: Number(this.form.target_minutes),
+              top_k_segments: Number(this.form.top_k_segments)
+            }
+          };
+
+          const fd = new FormData();
+          if (this.videoFile) fd.append('video', this.videoFile);
+          fd.append('youtube_url', this.form.youtubeUrl.trim());
+          fd.append('player_name', this.form.playerName.trim());
+          fd.append('image_ids', JSON.stringify(imageIds));
+          fd.append('image_roles', JSON.stringify(imageRoles));
+          fd.append('gallery_path', this.form.galleryPath.trim());
+          fd.append('config_json', JSON.stringify(config));
+
+          this.isSubmitting = true;
+          try {
+            const res = await fetch('/api/run', { method: 'POST', body: fd });
+            const data = await res.json();
+            if (!res.ok) {
+              this.error = data.detail || 'Failed to start job';
+              return;
+            }
+            this.activeJob = { job_id: data.job_id, status: 'queued', progress: 0, current_step: 'Queued', log_tail: '' };
+            this.startPolling(data.job_id);
+            this.fetchJobs();
+          } catch (e) {
+            this.error = 'Network error while starting job';
+          } finally {
+            this.isSubmitting = false;
+          }
+        },
+
+        startPolling(jobId) {
+          if (this.pollTimer) clearInterval(this.pollTimer);
+          this.polling = true;
+          this.pollStatus(jobId);
+          this.pollTimer = setInterval(() => this.pollStatus(jobId), 2000);
+        },
+
+        async pollStatus(jobId) {
+          try {
+            const res = await fetch(`/api/status/${jobId}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            this.activeJob = data;
+            this.$nextTick(() => {
+              const box = document.getElementById('logBox');
+              if (box) box.scrollTop = box.scrollHeight;
+            });
+
+            if (data.status === 'done') {
+              this.polling = false;
+              clearInterval(this.pollTimer);
+              await this.fetchSegments(jobId);
+              this.resultsReady = true;
+              this.fetchJobs();
+            }
+
+            if (data.status === 'failed') {
+              this.polling = false;
+              clearInterval(this.pollTimer);
+              this.fetchJobs();
+            }
+          } catch (_) {
+            // keep polling
+          }
+        },
+
+        async fetchSegments(jobId) {
+          try {
+            const res = await fetch(`/api/segments/${jobId}`);
+            if (!res.ok) { this.segments = []; return; }
+            const data = await res.json();
+            this.segments = data.segments || [];
+          } catch (_) {
+            this.segments = [];
+          }
+        },
+
+        async fetchJobs() {
+          try {
+            const res = await fetch('/api/jobs');
+            if (!res.ok) return;
+            this.recentJobs = await res.json();
+          } catch (_) {}
+        }
+      }
+    }
+  </script>
+</body>
+</html>

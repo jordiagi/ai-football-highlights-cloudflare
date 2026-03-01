@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+output/*.mp4
+output/*.json
+data/matches/
+data/players/
