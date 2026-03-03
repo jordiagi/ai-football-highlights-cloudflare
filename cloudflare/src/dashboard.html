@@ -1,0 +1,760 @@
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Football Highlights</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" />
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #161a24;
+      --panel-alt: #1d2330;
+      --text: #e8edf5;
+      --muted: #99a4b7;
+      --accent: #f6821f;
+      --border: #2c3548;
+      --ok: #2fcf9f;
+      --warn: #ffb020;
+      --err: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 10% -10%, #2a2016 0%, transparent 40%), var(--bg);
+      color: var(--text);
+    }
+    header {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { font-weight: 700; letter-spacing: 0.3px; }
+    .brand span { color: var(--accent); }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    nav button {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    nav button.active { border-color: var(--accent); color: var(--accent); }
+    main { padding: 16px; max-width: 1200px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    .player-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-alt));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .player-card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-alt));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+    }
+    .avatar {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      object-fit: cover;
+      transition: border-color 0.15s;
+      flex-shrink: 0;
+    }
+    .avatar:hover { border-color: var(--accent); }
+    .avatar-initials {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: 2px dashed var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--panel-alt);
+      transition: border-color 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    .avatar-initials:hover { border-color: var(--accent); color: var(--accent); }
+    .player-name { font-weight: 600; font-size: 14px; }
+    .player-meta { color: var(--muted); font-size: 12px; line-height: 1.4; }
+    .btn-link {
+      background: none;
+      border: none;
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 0;
+      text-decoration: underline;
+    }
+    h2, h3 { margin-top: 0; }
+    input, select, textarea {
+      width: 100%;
+      margin-top: 6px;
+      margin-bottom: 10px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #0e1320;
+      color: var(--text);
+    }
+    button.primary {
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #121212;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.danger {
+      border: 0;
+      border-radius: 10px;
+      background: var(--err);
+      color: #fff;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.ghost {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    button.success {
+      border: 0;
+      border-radius: 10px;
+      background: var(--ok);
+      color: #121212;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 4px; text-align: left; }
+    .status { font-weight: 600; text-transform: capitalize; }
+    .status.queued { color: var(--warn); }
+    .status.running, .status.claimed { color: #7cc0ff; }
+    .status.completed { color: var(--ok); }
+    .status.failed { color: var(--err); }
+    .muted { color: var(--muted); font-size: 12px; }
+    video { width: 100%; border-radius: 10px; border: 1px solid var(--border); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pill { border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; font-size: 12px; color: var(--muted); }
+    @media (max-width: 700px) {
+      th:nth-child(4), td:nth-child(4) { display: none; }
+    }
+
+    /* Modal */
+    #photo-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    #photo-modal.open { display: flex; }
+    .modal-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      width: 92%;
+      max-width: 500px;
+      position: relative;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 20px;
+      line-height: 1;
+      padding: 2px 6px;
+    }
+    .modal-close:hover { color: var(--text); }
+    #modal-photo-preview {
+      width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: block;
+      margin-bottom: 12px;
+    }
+    #modal-no-photo {
+      text-align: center;
+      padding: 40px 0;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    #crop-container {
+      display: none;
+      max-height: 300px;
+      overflow: hidden;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    #crop-container img { display: block; max-width: 100%; }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .modal-actions .spacer { flex: 1; }
+    #modal-msg {
+      margin-top: 10px;
+      min-height: 18px;
+    }
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">AI Football <span>Cloudflare</span></div>
+    <nav id="nav"></nav>
+  </header>
+  <main id="app"></main>
+
+  <!-- Photo Manager Modal -->
+  <div id="photo-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <div id="modal-player-name" style="font-weight:600; font-size:15px;"></div>
+          <div id="modal-player-meta" class="muted"></div>
+        </div>
+        <button class="modal-close" onclick="closePhotoModal()">✕</button>
+      </div>
+
+      <img id="modal-photo-preview" style="display:none;" />
+      <div id="modal-no-photo">No reference photo — click Replace to add one</div>
+
+      <div id="crop-container">
+        <img id="crop-img" />
+      </div>
+
+      <input id="modal-file-input" type="file" accept="image/*" style="display:none;" />
+
+      <div class="modal-actions">
+        <button class="primary" id="btn-replace">📷 Replace</button>
+        <button class="ghost"   id="btn-crop"    style="display:none;">✂️ Crop</button>
+        <button class="success" id="btn-save-crop" style="display:none;">✓ Save Crop</button>
+        <button class="ghost"   id="btn-cancel-crop" style="display:none;">Cancel</button>
+        <div class="spacer"></div>
+        <button class="danger"  id="btn-delete"  style="display:none;">🗑 Delete</button>
+      </div>
+      <div id="modal-msg" class="muted"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+  <script>
+    const routes = [
+      ["dashboard", "Dashboard"],
+      ["players", "Players"],
+      ["matches", "Matches"],
+      ["highlights", "Highlights"]
+    ];
+
+    let pollTimer;
+
+    const api = async (path, options = {}) => {
+      const res = await fetch(path, {
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+        ...options,
+      });
+      if (!res.ok) {
+        let message = res.statusText;
+        try { const body = await res.json(); message = body.error || message; } catch {}
+        throw new Error(message);
+      }
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("application/json")) return res.json();
+      return res.text();
+    };
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+
+    function initials(name) {
+      return (name || "?").split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
+    }
+
+    function nav() {
+      const cur = location.hash.replace("#", "") || "dashboard";
+      const root = document.getElementById("nav");
+      root.innerHTML = routes.map(([key, label]) => `
+        <button class="${cur === key ? 'active' : ''}" onclick="location.hash='${key}'">${label}</button>
+      `).join("");
+    }
+
+    /* ── Photo Modal ───────────────────────────────────────── */
+    let _modalPlayer = null;
+    let _cropper = null;
+    let _cropperSrc = null;
+
+    function openPhotoModal(player) {
+      _modalPlayer = player;
+      const modal = document.getElementById("photo-modal");
+      modal.classList.add("open");
+      document.getElementById("modal-player-name").textContent = player.name;
+      document.getElementById("modal-player-meta").textContent =
+        [player.jersey_number ? `#${player.jersey_number}` : null, player.team].filter(Boolean).join(" · ");
+      setModalMsg("");
+      resetCrop();
+      loadModalPhoto(player);
+    }
+
+    function closePhotoModal() {
+      resetCrop();
+      document.getElementById("photo-modal").classList.remove("open");
+      _modalPlayer = null;
+    }
+
+    function loadModalPhoto(player) {
+      const preview = document.getElementById("modal-photo-preview");
+      const noPhoto = document.getElementById("modal-no-photo");
+      const btnCrop = document.getElementById("btn-crop");
+      const btnDelete = document.getElementById("btn-delete");
+
+      if (player.ref_photo_r2_key) {
+        const ts = Date.now();
+        preview.src = `/players/${player.id}/photo?t=${ts}`;
+        preview.style.display = "block";
+        noPhoto.style.display = "none";
+        btnCrop.style.display = "inline-block";
+        btnDelete.style.display = "inline-block";
+      } else {
+        preview.style.display = "none";
+        preview.src = "";
+        noPhoto.style.display = "block";
+        btnCrop.style.display = "none";
+        btnDelete.style.display = "none";
+      }
+    }
+
+    function resetCrop() {
+      if (_cropper) { _cropper.destroy(); _cropper = null; }
+      document.getElementById("crop-container").style.display = "none";
+      document.getElementById("crop-img").src = "";
+      document.getElementById("btn-crop").style.display = _modalPlayer?.ref_photo_r2_key ? "inline-block" : "none";
+      document.getElementById("btn-save-crop").style.display = "none";
+      document.getElementById("btn-cancel-crop").style.display = "none";
+      const preview = document.getElementById("modal-photo-preview");
+      if (_cropperSrc) { preview.src = _cropperSrc; _cropperSrc = null; }
+    }
+
+    function setModalMsg(msg, isError) {
+      const el = document.getElementById("modal-msg");
+      el.style.color = isError ? "var(--err)" : "var(--muted)";
+      el.innerHTML = msg;
+    }
+
+    function initModal() {
+      // Replace button → file picker
+      document.getElementById("btn-replace").onclick = () => {
+        document.getElementById("modal-file-input").value = "";
+        document.getElementById("modal-file-input").click();
+      };
+
+      // File chosen → upload (with optional pre-crop)
+      document.getElementById("modal-file-input").onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file || !_modalPlayer) return;
+        openCropperFromFile(file);
+      };
+
+      // Crop current photo
+      document.getElementById("btn-crop").onclick = () => {
+        if (!_modalPlayer) return;
+        const src = document.getElementById("modal-photo-preview").src;
+        _cropperSrc = src;
+        openCropperFromSrc(src);
+      };
+
+      // Save crop
+      document.getElementById("btn-save-crop").onclick = async () => {
+        if (!_cropper || !_modalPlayer) return;
+        setModalMsg('<span class="spinner"></span>Saving…');
+        try {
+          const canvas = _cropper.getCroppedCanvas({ maxWidth: 1024, maxHeight: 1024, fillColor: "#fff" });
+          const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", 0.92));
+          const form = new FormData();
+          form.append("photo", blob, "photo.jpg");
+          const res = await fetch(`/players/${_modalPlayer.id}/photo`, { method: "PUT", body: form });
+          if (!res.ok) throw new Error("Upload failed");
+          _modalPlayer.ref_photo_r2_key = `players/${_modalPlayer.id}/reference.jpg`;
+          resetCrop();
+          loadModalPhoto(_modalPlayer);
+          setModalMsg("✓ Saved");
+          render();
+        } catch (err) { setModalMsg(err.message, true); }
+      };
+
+      // Cancel crop
+      document.getElementById("btn-cancel-crop").onclick = resetCrop;
+
+      // Delete photo
+      document.getElementById("btn-delete").onclick = async () => {
+        if (!_modalPlayer || !confirm(`Delete reference photo for ${_modalPlayer.name}?`)) return;
+        setModalMsg('<span class="spinner"></span>Deleting…');
+        try {
+          const res = await fetch(`/players/${_modalPlayer.id}/photo`, { method: "DELETE" });
+          if (!res.ok) throw new Error("Delete failed");
+          _modalPlayer.ref_photo_r2_key = null;
+          loadModalPhoto(_modalPlayer);
+          setModalMsg("✓ Deleted");
+          render();
+        } catch (err) { setModalMsg(err.message, true); }
+      };
+
+      // Close on backdrop click
+      document.getElementById("photo-modal").addEventListener("click", (e) => {
+        if (e.target === document.getElementById("photo-modal")) closePhotoModal();
+      });
+    }
+
+    function openCropperFromFile(file) {
+      const reader = new FileReader();
+      reader.onload = (ev) => openCropperFromSrc(ev.target.result);
+      reader.readAsDataURL(file);
+    }
+
+    function openCropperFromSrc(src) {
+      if (_cropper) { _cropper.destroy(); _cropper = null; }
+      const preview = document.getElementById("modal-photo-preview");
+      preview.style.display = "none";
+      document.getElementById("modal-no-photo").style.display = "none";
+
+      const cropContainer = document.getElementById("crop-container");
+      const cropImg = document.getElementById("crop-img");
+      cropImg.src = src;
+      cropContainer.style.display = "block";
+
+      document.getElementById("btn-crop").style.display = "none";
+      document.getElementById("btn-replace").style.display = "none";
+      document.getElementById("btn-save-crop").style.display = "inline-block";
+      document.getElementById("btn-cancel-crop").style.display = "inline-block";
+      document.getElementById("btn-delete").style.display = "none";
+
+      _cropper = new Cropper(cropImg, {
+        aspectRatio: 1,
+        viewMode: 1,
+        autoCropArea: 0.85,
+        movable: true,
+        zoomable: true,
+        rotatable: true,
+        scalable: true,
+      });
+    }
+
+    /* ── Dashboard ──────────────────────────────────────────── */
+    async function renderDashboard() {
+      const [jobs, clips, players] = await Promise.all([
+        api("/jobs"), api("/clips"), api("/players"),
+      ]);
+      const activeJobs = jobs.filter((j) => ["queued", "claimed", "running"].includes(j.status));
+      const recentClips = clips.slice(0, 8);
+      const roster = players.slice(0, 10);
+
+      document.getElementById("app").innerHTML = `
+        <div class="grid">
+          <section class="card">
+            <h3>Active Jobs</h3>
+            <table>
+              <thead><tr><th>ID</th><th>Match</th><th>Status</th></tr></thead>
+              <tbody>
+                ${activeJobs.map((j) => `<tr>
+                  <td class="muted">${esc(j.id.slice(0,8))}…</td>
+                  <td>${esc(j.match_id ? j.match_id.slice(0,8)+"…" : "-")}</td>
+                  <td><span class="status ${esc(j.status)}">${esc(j.status)}</span></td>
+                </tr>`).join("") || `<tr><td colspan="3" class="muted">No active jobs</td></tr>`}
+              </tbody>
+            </table>
+          </section>
+          <section class="card">
+            <h3>Recent Highlights</h3>
+            <table>
+              <thead><tr><th>Clip</th><th>Player</th><th>Score</th></tr></thead>
+              <tbody>
+                ${recentClips.map((c) => `<tr>
+                  <td class="muted">${esc(c.id.slice(0,8))}…</td>
+                  <td>${esc(c.player_id ? c.player_id.slice(0,8)+"…" : "-")}</td>
+                  <td>${esc(c.intensity_score ?? "-")}</td>
+                </tr>`).join("") || `<tr><td colspan="3" class="muted">No clips yet</td></tr>`}
+              </tbody>
+            </table>
+          </section>
+          <section class="card">
+            <h3>Roster</h3>
+            <div class="row" style="gap:10px; margin-top:8px;">
+              ${roster.map((p) => `
+                <div style="display:flex;align-items:center;gap:8px;">
+                  ${p.ref_photo_r2_key
+                    ? `<img src="/players/${esc(p.id)}/photo" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid var(--border);" />`
+                    : `<div style="width:32px;height:32px;border-radius:50%;background:var(--panel-alt);border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);">${esc(initials(p.name))}</div>`
+                  }
+                  <span class="pill">${esc(p.name)} #${esc(p.jersey_number ?? "-")}</span>
+                </div>
+              `).join("") || `<span class="muted">No players</span>`}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /* ── Players ────────────────────────────────────────────── */
+    async function renderPlayers() {
+      const players = await api("/players");
+
+      document.getElementById("app").innerHTML = `
+        <div class="grid" style="margin-bottom:16px;">
+          <section class="card">
+            <h3>Add Player</h3>
+            <input id="player_name" placeholder="Name" />
+            <input id="player_jersey" placeholder="Jersey number" type="number" />
+            <input id="player_team" placeholder="Team" />
+            <button class="primary" id="create_player_btn">Create Player</button>
+            <p class="muted" id="create_player_msg"></p>
+          </section>
+        </div>
+
+        <div class="player-grid" id="player-cards">
+          ${players.length === 0
+            ? `<p class="muted">No players yet. Add one above.</p>`
+            : players.map((p) => `
+              <div class="player-card" data-id="${esc(p.id)}">
+                ${p.ref_photo_r2_key
+                  ? `<img class="avatar" src="/players/${esc(p.id)}/photo?t=${Date.now()}" title="Manage photo" />`
+                  : `<div class="avatar-initials" title="Add photo">${esc(initials(p.name))}</div>`
+                }
+                <div class="player-name">${esc(p.name)}</div>
+                <div class="player-meta">
+                  ${p.jersey_number != null ? `#${esc(p.jersey_number)}` : ""}
+                  ${p.jersey_number != null && p.team ? " · " : ""}
+                  ${p.team ? esc(p.team) : ""}
+                </div>
+                <button class="btn-link" onclick="window.__playerFilter='${esc(p.id)}'; location.hash='highlights'">view clips →</button>
+              </div>
+            `).join("")}
+        </div>
+      `;
+
+      // Add player handler
+      document.getElementById("create_player_btn").onclick = async () => {
+        const name = document.getElementById("player_name").value.trim();
+        const jersey_number = document.getElementById("player_jersey").value;
+        const team = document.getElementById("player_team").value.trim();
+        if (!name) return;
+        document.getElementById("create_player_msg").textContent = "Saving…";
+        try {
+          await api("/players", {
+            method: "POST",
+            body: JSON.stringify({ name, jersey_number: jersey_number ? Number(jersey_number) : null, team: team || null })
+          });
+          document.getElementById("create_player_msg").textContent = "✓ Created";
+          render();
+        } catch (err) {
+          document.getElementById("create_player_msg").textContent = err.message;
+        }
+      };
+
+      // Photo modal on avatar click
+      document.querySelectorAll("#player-cards [data-id]").forEach((card) => {
+        const avatar = card.querySelector(".avatar, .avatar-initials");
+        if (!avatar) return;
+        avatar.addEventListener("click", () => {
+          const player = players.find(p => p.id === card.dataset.id);
+          if (player) openPhotoModal(player);
+        });
+      });
+
+      // Delete player on ✕ click
+      document.querySelectorAll(".btn-delete-player").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          const { id, name } = btn.dataset;
+          if (!confirm(`Remove "${name}" and all their clips? This cannot be undone.`)) return;
+          btn.disabled = true;
+          btn.textContent = "…";
+          try {
+            const res = await fetch(`/players/${id}`, { method: "DELETE" });
+            if (!res.ok) throw new Error("Delete failed");
+            render();
+          } catch (err) {
+            btn.disabled = false;
+            btn.textContent = "✕";
+            alert(err.message);
+          }
+        });
+      });
+    }
+
+    /* ── Matches ────────────────────────────────────────────── */
+    async function renderMatches() {
+      const [matches, players, jobs] = await Promise.all([api("/matches"), api("/players"), api("/jobs")]);
+      const opts = players.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.id)})</option>`).join("");
+      const rows = matches.map((m) => `<tr>
+        <td class="muted">${esc(m.id.slice(0,8))}…</td>
+        <td>${esc(m.title)}</td>
+        <td>${esc(m.date || "-")}</td>
+        <td><span class="status ${esc(m.status)}">${esc(m.status)}</span></td>
+      </tr>`).join("");
+
+      document.getElementById("app").innerHTML = `
+        <div class="grid">
+          <section class="card">
+            <h3>Create Match</h3>
+            <input id="match_title" placeholder="Match title" />
+            <input id="match_date" type="date" />
+            <button class="primary" id="create_match_btn">Create Match</button>
+          </section>
+          <section class="card">
+            <h3>Queue Job</h3>
+            <select id="job_match_id">${matches.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}</option>`).join("")}</select>
+            <label style="font-size:12px;color:var(--muted);">Players (multi-select)</label>
+            <select id="job_player_ids" multiple size="5">${opts}</select>
+            <input id="job_video_path" placeholder="Local video path on Mac client" />
+            <button class="primary" id="create_job_btn">Queue Job</button>
+          </section>
+        </div>
+        <section class="card" style="margin-top:12px;">
+          <h3>Matches</h3>
+          <table><thead><tr><th>ID</th><th>Title</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="4" class="muted">No matches</td></tr>`}</tbody></table>
+        </section>
+        <section class="card" style="margin-top:12px;">
+          <h3>Jobs</h3>
+          <table><thead><tr><th>ID</th><th>Match</th><th>Status</th><th>Claimed By</th></tr></thead><tbody>
+            ${jobs.map((j) => `<tr>
+              <td class="muted">${esc(j.id.slice(0,8))}…</td>
+              <td class="muted">${esc(j.match_id ? j.match_id.slice(0,8)+"…" : "-")}</td>
+              <td><span class="status ${esc(j.status)}">${esc(j.status)}</span></td>
+              <td class="muted">${esc(j.claimed_by || "-")}</td>
+            </tr>`).join("") || `<tr><td colspan="4" class="muted">No jobs</td></tr>`}
+          </tbody></table>
+        </section>
+      `;
+
+      document.getElementById("create_match_btn").onclick = async () => {
+        const title = document.getElementById("match_title").value.trim();
+        const date = document.getElementById("match_date").value || null;
+        if (!title) return;
+        await api("/matches", { method: "POST", body: JSON.stringify({ title, date }) });
+        render();
+      };
+
+      document.getElementById("create_job_btn").onclick = async () => {
+        const match_id = document.getElementById("job_match_id").value;
+        const player_ids = Array.from(document.getElementById("job_player_ids").selectedOptions).map((o) => o.value);
+        const video_local_path = document.getElementById("job_video_path").value.trim();
+        if (!match_id || !player_ids.length || !video_local_path) return;
+        await api("/jobs", { method: "POST", body: JSON.stringify({ match_id, player_ids, video_local_path }) });
+        render();
+      };
+    }
+
+    /* ── Highlights ─────────────────────────────────────────── */
+    async function renderHighlights() {
+      const players = await api("/players");
+      const selectedPlayer = window.__playerFilter || "";
+      const selected = selectedPlayer ? `?player_id=${encodeURIComponent(selectedPlayer)}` : "";
+      const clips = await api(`/clips${selected}`);
+
+      document.getElementById("app").innerHTML = `
+        <section class="card" style="margin-bottom:12px;">
+          <select id="filter_player" style="margin:0;">
+            <option value="">All players</option>
+            ${players.map((p) => `<option value="${esc(p.id)}" ${selectedPlayer === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+          </select>
+        </section>
+        <div class="grid">
+          ${clips.map((c) => `
+            <section class="card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+                <div>
+                  <div style="font-weight:600;font-size:13px;">${esc(c.player_id ? c.player_id.slice(0,8)+"…" : "Unknown")}</div>
+                  <div class="muted">${esc(c.start_sec)}s – ${esc(c.end_sec)}s · score ${esc(c.intensity_score ?? "-")}</div>
+                </div>
+              </div>
+              <video controls src="/clips/${encodeURIComponent(c.id)}/video"></video>
+            </section>
+          `).join("") || `<section class="card"><p class="muted">No clips</p></section>`}
+        </div>
+      `;
+
+      document.getElementById("filter_player").onchange = (e) => {
+        window.__playerFilter = e.target.value;
+        renderHighlights();
+      };
+    }
+
+    /* ── Router ─────────────────────────────────────────────── */
+    async function render() {
+      nav();
+      clearInterval(pollTimer);
+      const route = location.hash.replace("#", "") || "dashboard";
+      try {
+        if (route === "players") await renderPlayers();
+        else if (route === "matches") await renderMatches();
+        else if (route === "highlights") await renderHighlights();
+        else await renderDashboard();
+      } catch (err) {
+        document.getElementById("app").innerHTML = `<section class="card"><p style="color:var(--err);">${esc(err.message)}</p></section>`;
+      }
+
+      pollTimer = setInterval(() => {
+        const cur = location.hash.replace("#", "") || "dashboard";
+        if (["dashboard", "matches"].includes(cur)) render();
+      }, 5000);
+    }
+
+    initModal();
+    window.addEventListener("hashchange", render);
+    render();
+  </script>
+</body>
+</html>

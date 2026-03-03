@@ -5,3 +5,9 @@ output/*.mp4
 output/*.json
 data/matches/
 data/players/
+
+# Cloudflare Worker
+cloudflare/node_modules/
+cloudflare/.wrangler/
+cloudflare_config.json
+
