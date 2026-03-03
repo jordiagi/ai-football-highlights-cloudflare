@@ -199,6 +199,13 @@ async function handlePlayers(request: Request, env: Env, parts: string[]): Promi
       await env.STORAGE.delete(player.ref_photo_r2_key);
     }
 
+    // Delete all gallery photos from R2
+    const galleryPrefix = `players/${playerId}/gallery/`;
+    const galleryListed = await env.STORAGE.list({ prefix: galleryPrefix });
+    for (const obj of galleryListed.objects) {
+      await env.STORAGE.delete(obj.key);
+    }
+
     // Delete all clip videos from R2, then clip rows
     const { results: clips } = await env.DB.prepare(
       "SELECT id, highlight_r2_key FROM clips WHERE player_id = ?1"
@@ -263,6 +270,48 @@ async function handlePlayers(request: Request, env: Env, parts: string[]): Promi
     obj.writeHttpMetadata(headers);
     headers.set("etag", obj.httpEtag);
     return withCors(new Response(obj.body, { headers }));
+  }
+
+  // Gallery: list
+  if (parts.length === 3 && parts[2] === "gallery" && request.method === "GET") {
+    const playerId = parts[1];
+    const prefix = `players/${playerId}/gallery/`;
+    const listed = await env.STORAGE.list({ prefix });
+    const origin = new URL(request.url).origin;
+    const photos = listed.objects.map((obj) => {
+      const file = obj.key.slice(prefix.length);
+      return { id: file.replace(/\.[^.]+$/, ""), file, key: obj.key, url: `${origin}/players/${playerId}/gallery/${encodeURIComponent(file)}` };
+    });
+    return jsonResponse(photos);
+  }
+
+  // Gallery: upload one photo
+  if (parts.length === 3 && parts[2] === "gallery" && request.method === "POST") {
+    const playerId = parts[1];
+    const player = await env.DB.prepare("SELECT id FROM players WHERE id = ?1").bind(playerId).first();
+    if (!player) return jsonResponse({ error: "Player not found" }, 404);
+    const photoId = crypto.randomUUID();
+    const key = `players/${playerId}/gallery/${photoId}.jpg`;
+    await putObjectFromRequest(request, key, env);
+    const origin = new URL(request.url).origin;
+    return jsonResponse({ id: photoId, file: `${photoId}.jpg`, key, url: `${origin}/players/${playerId}/gallery/${photoId}.jpg` }, 201);
+  }
+
+  // Gallery: serve one photo
+  if (parts.length === 4 && parts[2] === "gallery" && request.method === "GET") {
+    const key = `players/${parts[1]}/gallery/${parts[3]}`;
+    const obj = await env.STORAGE.get(key);
+    if (!obj) return jsonResponse({ error: "Photo not found" }, 404);
+    const headers = new Headers();
+    obj.writeHttpMetadata(headers);
+    headers.set("etag", obj.httpEtag);
+    return withCors(new Response(obj.body, { headers }));
+  }
+
+  // Gallery: delete one photo
+  if (parts.length === 4 && parts[2] === "gallery" && request.method === "DELETE") {
+    await env.STORAGE.delete(`players/${parts[1]}/gallery/${parts[3]}`);
+    return jsonResponse({ ok: true });
   }
 
   if (parts.length === 3 && parts[2] === "embedding" && request.method === "PUT") {

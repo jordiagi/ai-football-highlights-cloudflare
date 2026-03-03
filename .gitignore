@@ -9,5 +9,6 @@ data/players/
 # Cloudflare Worker
 cloudflare/node_modules/
 cloudflare/.wrangler/
+cloudflare/wrangler.toml
 cloudflare_config.json
 

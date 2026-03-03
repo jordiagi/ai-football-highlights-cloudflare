@@ -80,12 +80,32 @@ class CloudflareClient:
     def get_player(self, player_id: str) -> dict:
         return self._request("GET", f"/players/{player_id}")
 
-    def download_player_photos(self, player_id: str, dest_dir: Path):
+    def download_player_photos(self, player_id: str, dest_dir: Path) -> Path:
         dest_dir.mkdir(parents=True, exist_ok=True)
+
+        # Primary reference photo
         photo_bytes = self._request("GET", f"/players/{player_id}/photo", expected_statuses=(200,))
-        out_path = dest_dir / "reference.jpg"
-        out_path.write_bytes(photo_bytes)
-        return out_path
+        primary_path = dest_dir / "reference.jpg"
+        primary_path.write_bytes(photo_bytes)
+
+        # Gallery photos → dest_dir/gallery/
+        gallery_dir = dest_dir / "gallery"
+        gallery_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            gallery = self._request("GET", f"/players/{player_id}/gallery", expected_statuses=(200,))
+            if isinstance(gallery, list):
+                for i, item in enumerate(gallery):
+                    file_name = item.get("file", f"{i}.jpg")
+                    url_path = f"/players/{player_id}/gallery/{file_name}"
+                    try:
+                        img_bytes = self._request("GET", url_path, expected_statuses=(200,))
+                        (gallery_dir / file_name).write_bytes(img_bytes)
+                    except Exception:
+                        pass  # skip individual failures
+        except Exception:
+            pass  # gallery is optional
+
+        return primary_path
 
     def get_player_embedding(self, player_id: str) -> Optional[List[float]]:
         payload = self._request("GET", f"/players/{player_id}/embedding")

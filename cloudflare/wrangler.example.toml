@@ -1,0 +1,29 @@
+name = "ai-football-highlights-cloudflare"
+rules = [{ type = "Text", globs = ["**/*.html"] }]
+main = "src/index.ts"
+compatibility_date = "2026-03-03"
+# account_id = "YOUR_CLOUDFLARE_ACCOUNT_ID"  # set via CLOUDFLARE_ACCOUNT_ID env var or wrangler login
+
+[[r2_buckets]]
+binding = "STORAGE"
+bucket_name = "claudflare-storage"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "claudflare-db"
+database_id = "YOUR_D1_DATABASE_ID"  # replace with output of: wrangler d1 create claudflare-db
+
+[[kv_namespaces]]
+binding = "JOB_STATE"
+id = "YOUR_KV_NAMESPACE_ID"  # replace with output of: wrangler kv namespace create JOB_STATE
+
+[[queues.producers]]
+binding = "AI_QUEUE"
+queue = "claudflare-ai-queue"
+
+[[vectorize]]
+binding = "VECTORS"
+index_name = "claudflare-vectors"
+
+[ai]
+binding = "AI"

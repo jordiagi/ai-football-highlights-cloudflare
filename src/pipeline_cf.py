@@ -69,6 +69,7 @@ def _build_player_config(
     video_path: str,
     player_id: str,
     ref_photo_path: Path,
+    gallery_dir: Optional[Path],
     output_dir: Path,
 ) -> Dict[str, Any]:
     cfg = copy.deepcopy(base_config)
@@ -78,7 +79,11 @@ def _build_player_config(
     target = cfg.setdefault("target", {})
     target["name"] = target.get("name") or player_id
     target["ref_current_game"] = str(ref_photo_path)
-    target["ref_gallery"] = str(ref_photo_path.parent)
+    # Use gallery dir if it has photos, otherwise fall back to primary photo's parent
+    if gallery_dir and any(gallery_dir.iterdir()):
+        target["ref_gallery"] = str(gallery_dir)
+    else:
+        target["ref_gallery"] = str(ref_photo_path.parent)
 
     return cfg
 
@@ -106,11 +111,13 @@ def process_job(
         photo_path = client.download_player_photos(player_id, player_dir)
 
         output_dir = BASE_DIR / "output" / "cloudflare_jobs" / job_id / player_id
+        gallery_dir = player_dir / "gallery"
         player_cfg = _build_player_config(
             base_config,
             video_path=video_local_path,
             player_id=player_id,
             ref_photo_path=photo_path,
+            gallery_dir=gallery_dir if gallery_dir.exists() else None,
             output_dir=output_dir,
         )
 
