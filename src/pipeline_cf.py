@@ -88,6 +88,17 @@ def _build_player_config(
     return cfg
 
 
+def _resolve_video_path(video_local_path: str, job_id: str) -> str:
+    """If the path looks like a URL, download it first and return the local path."""
+    if video_local_path.startswith("http://") or video_local_path.startswith("https://"):
+        from download import download_youtube
+        dest = BASE_DIR / "output" / "cloudflare_jobs" / job_id / "video.mp4"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        print(f"[yt-dlp] Downloading {video_local_path} → {dest}")
+        return download_youtube(video_local_path, str(dest))
+    return video_local_path
+
+
 def process_job(
     *,
     client: CloudflareClient,
@@ -96,9 +107,10 @@ def process_job(
     job: Dict[str, Any],
 ) -> None:
     job_id = str(job["id"])
-    video_local_path = str(job.get("video_local_path") or "")
-    if not video_local_path:
+    raw_path = str(job.get("video_local_path") or "")
+    if not raw_path:
         raise ValueError(f"Job {job_id} missing video_local_path")
+    video_local_path = _resolve_video_path(raw_path, job_id)
 
     player_ids = _ensure_player_ids(job.get("player_ids"))
     if not player_ids:

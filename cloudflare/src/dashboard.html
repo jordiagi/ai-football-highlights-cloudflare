@@ -53,6 +53,7 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px;
+      overflow-x: auto;
     }
     .player-card {
       background: linear-gradient(180deg, var(--panel), var(--panel-alt));
@@ -295,6 +296,7 @@
     <nav id="nav"></nav>
   </header>
   <main id="app"></main>
+  <div id="bottom-nav"></div>
 
   <!-- Photo Manager Modal -->
   <div id="photo-modal">
@@ -371,11 +373,21 @@
       return (name || "?").split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
     }
 
+    const TAB_ICONS = { dashboard: "📊", players: "👤", matches: "🎬", highlights: "⭐" };
+
     function nav() {
       const cur = location.hash.replace("#", "") || "dashboard";
+
       const root = document.getElementById("nav");
       root.innerHTML = routes.map(([key, label]) => `
         <button class="${cur === key ? 'active' : ''}" onclick="location.hash='${key}'">${label}</button>
+      `).join("");
+
+      const bottom = document.getElementById("bottom-nav");
+      bottom.innerHTML = routes.map(([key, label]) => `
+        <button class="${cur === key ? 'active' : ''}" onclick="location.hash='${key}'">
+          <span class="tab-icon">${TAB_ICONS[key] || "●"}</span>${label}
+        </button>
       `).join("");
     }
 
@@ -766,18 +778,22 @@
             <select id="job_match_id">${matches.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}</option>`).join("")}</select>
             <label style="font-size:12px;color:var(--muted);">Players (multi-select)</label>
             <select id="job_player_ids" multiple size="5">${opts}</select>
-            <input id="job_video_path" placeholder="Local video path on Mac client" />
+            <div style="position:relative;">
+              <input id="job_video_path" placeholder="YouTube URL or local video path" style="padding-right:90px;" />
+              <span id="yt-badge" style="display:none;position:absolute;right:8px;top:50%;transform:translateY(-50%);background:#ff0000;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;pointer-events:none;">▶ YouTube</span>
+            </div>
+            <p class="muted" style="margin:0 0 10px;font-size:11px;" id="video-hint">Paste a YouTube link or enter the full path to the video file on the Mac running the pipeline.</p>
             <button class="primary" id="create_job_btn">Queue Job</button>
           </section>
         </div>
         <section class="card" style="margin-top:12px;">
           <h3>Matches</h3>
-          <table><thead><tr><th>ID</th><th>Title</th><th>Date</th><th>Status</th></tr></thead>
+          <div class="table-scroll"><table><thead><tr><th>ID</th><th>Title</th><th>Date</th><th>Status</th></tr></thead>
           <tbody>${rows || `<tr><td colspan="4" class="muted">No matches</td></tr>`}</tbody></table>
         </section>
         <section class="card" style="margin-top:12px;">
           <h3>Jobs</h3>
-          <table><thead><tr><th>ID</th><th>Match</th><th>Status</th><th>Claimed By</th></tr></thead><tbody>
+          <div class="table-scroll"><table><thead><tr><th>ID</th><th>Match</th><th>Status</th><th>Claimed By</th></tr></thead><tbody>
             ${jobs.map((j) => `<tr>
               <td class="muted">${esc(j.id.slice(0,8))}…</td>
               <td class="muted">${esc(j.match_id ? j.match_id.slice(0,8)+"…" : "-")}</td>
@@ -795,6 +811,15 @@
         await api("/matches", { method: "POST", body: JSON.stringify({ title, date }) });
         render();
       };
+
+      // YouTube badge detection
+      const videoInput = document.getElementById("job_video_path");
+      const ytBadge = document.getElementById("yt-badge");
+      videoInput.addEventListener("input", () => {
+        const v = videoInput.value.trim();
+        const isYt = v.includes("youtube.com") || v.includes("youtu.be");
+        ytBadge.style.display = isYt ? "inline-block" : "none";
+      });
 
       document.getElementById("create_job_btn").onclick = async () => {
         const match_id = document.getElementById("job_match_id").value;
